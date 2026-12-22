@@ -9,7 +9,9 @@ import (
 	"github.com/kyma-project/networking-dev-tools/oauth2-mock/handlers/openIdConfig"
 	"github.com/kyma-project/networking-dev-tools/oauth2-mock/handlers/token"
 	"github.com/lestrrat-go/jwx/v2/jwk"
+	"net/http"
 	"os"
+	"time"
 
 	"github.com/gin-gonic/gin"
 	"github.com/penglongli/gin-metrics/ginmetrics"
@@ -71,8 +73,21 @@ func main() {
 	r.GET("/oauth2/certs", jwksHandler.Handle)
 	r.GET("/.well-known/openid-configuration", openIdHandler.Handle)
 
-	err = r.Run()
-	if err != nil {
-		return
-	} // listen and serve on :8080
+	// Same address resolution as gin's r.Run(): PORT env if non-empty, else 8080.
+	port := os.Getenv("PORT")
+	if port == "" {
+		port = "8080"
+	}
+
+	srv := &http.Server{
+		Addr:              ":" + port,
+		Handler:           r,
+		ReadHeaderTimeout: 5 * time.Second,
+		ReadTimeout:       30 * time.Second,
+		WriteTimeout:      30 * time.Second,
+		IdleTimeout:       120 * time.Second,
+	}
+	if err := srv.ListenAndServe(); err != nil {
+		panic(err)
+	}
 }
